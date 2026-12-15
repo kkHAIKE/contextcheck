@@ -120,6 +120,15 @@ func f15(w http.ResponseWriter, r *http.Request, err error) {
 	f8(r.Context(), w, r)
 }
 
+// f18 sends a request instead of serving one, so it is not a handler.
+func f18(c *http.Client, r *http.Request) {
+	f3()
+}
+
+func f19(ctx context.Context, c *http.Client, r *http.Request) {
+	f18(c, r) // want "Function `f18->f3` should pass the context parameter"
+}
+
 func f11() {
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		f8(r.Context(), w, r)
