@@ -13,6 +13,6 @@ func Test(t *testing.T) {
 	log.SetFlags(log.Lshortfile)
 	testdata := analysistest.TestData()
 	analyzer := contextcheck.NewAnalyzer(contextcheck.Configuration{})
-	analyzer.Run = contextcheck.NewRun([]*packages.Package{{PkgPath: "a"}}, false)
-	analysistest.Run(t, testdata, analyzer, "a")
+	analyzer.Run = contextcheck.NewRun([]*packages.Package{{PkgPath: "a"}, {PkgPath: "b"}}, false)
+	analysistest.Run(t, testdata, analyzer, "a", "b")
 }
