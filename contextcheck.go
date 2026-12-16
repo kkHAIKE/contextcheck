@@ -784,7 +784,7 @@ func (r *runner) isCtxType(tp types.Type) bool {
 
 func (r *runner) isHttpResType(tp types.Type) bool {
 	for _, v := range r.httpResTyps {
-		if ok := types.Identical(v, v); ok {
+		if ok := types.Identical(tp, v); ok {
 			return true
 		}
 	}
