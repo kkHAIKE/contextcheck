@@ -16,6 +16,7 @@ import (
 	"golang.org/x/tools/go/analysis/passes/buildssa"
 	"golang.org/x/tools/go/packages"
 	"golang.org/x/tools/go/ssa"
+	"golang.org/x/tools/go/types/typeutil"
 )
 
 type Configuration struct {
@@ -184,7 +185,7 @@ func (r *runner) run(pass *analysis.Pass) {
 
 	// collect ctx obj
 	var ok bool
-	r.ctxTyp, r.ctxPTyp, ok = r.getRequiedType(pssa, ctxPkg, ctxName)
+	r.ctxTyp, r.ctxPTyp, ok = r.getRequiedType(findImport(pssa.Pkg.Pkg, ctxPkg), ctxName)
 	if !ok {
 		return
 	}
@@ -234,17 +235,28 @@ func (r *runner) run(pass *analysis.Pass) {
 	}
 }
 
-func (r *runner) getRequiedType(pssa *buildssa.SSA, path, name string) (obj *types.Named, pobj *types.Pointer, ok bool) {
-	pkg := pssa.Pkg.Prog.ImportedPackage(path)
+// findImport returns the package with the given path among the direct and
+// indirect imports of pkg. A package can use context.Context without
+// importing context, for example through (*http.Request).Context.
+func findImport(pkg *types.Package, path string) *types.Package {
+	for _, dep := range typeutil.Dependencies(pkg.Imports()...) {
+		if dep.Path() == path {
+			return dep
+		}
+	}
+	return nil
+}
+
+func (r *runner) getRequiedType(pkg *types.Package, name string) (obj *types.Named, pobj *types.Pointer, ok bool) {
 	if pkg == nil {
 		return
 	}
 
-	objTyp := pkg.Type(name)
+	objTyp, _ := pkg.Scope().Lookup(name).(*types.TypeName)
 	if objTyp == nil {
 		return
 	}
-	obj, ok = objTyp.Object().Type().(*types.Named)
+	obj, ok = objTyp.Type().(*types.Named)
 	if !ok {
 		return
 	}
@@ -254,12 +266,17 @@ func (r *runner) getRequiedType(pssa *buildssa.SSA, path, name string) (obj *typ
 }
 
 func (r *runner) collectHttpTyps(pssa *buildssa.SSA) {
-	objRes, _, ok := r.getRequiedType(pssa, httpPkg, httpRes)
+	pkg := pssa.Pkg.Prog.ImportedPackage(httpPkg)
+	if pkg == nil {
+		return
+	}
+
+	objRes, _, ok := r.getRequiedType(pkg.Pkg, httpRes)
 	if ok {
 		r.httpResTyps = append(r.httpResTyps, objRes)
 	}
 
-	_, pobjReq, ok := r.getRequiedType(pssa, httpPkg, httpReq)
+	_, pobjReq, ok := r.getRequiedType(pkg.Pkg, httpReq)
 	if ok {
 		r.httpReqTyps = append(r.httpReqTyps, pobjReq)
 	}
